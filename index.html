@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排班记录表</title>
+<style>
+:root{
+  --bg:#f3f5f9; --card:#fff; --line:#e2e8f0; --ink:#182230; --muted:#7c8798;
+  --early:#1d4ed8; --earlybg:#e3edff; --earlyline:#b9d2ff;
+  --late:#b45309; --latebg:#fdefd6;
+  --rest:#55657a; --restbg:#eaeef4;
+  --primary:#2f6feb; --warn:#d99000; --danger:#d92d20;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased}
+
+/* ---------- top bar ---------- */
+.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:18px;
+  padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);
+  box-shadow:0 1px 2px rgba(16,24,40,.04);flex-wrap:wrap}
+.title{font-size:16px;font-weight:700;letter-spacing:.5px;margin-right:4px}
+.title small{font-weight:400;color:var(--muted);font-size:12px;margin-left:6px}
+.monnav{display:flex;align-items:center;gap:6px}
+.icon{width:28px;height:28px;border:1px solid var(--line);background:#fff;border-radius:8px;
+  cursor:pointer;font-size:16px;line-height:1;color:#455;display:flex;align-items:center;justify-content:center}
+.icon:hover{background:#f6f8fb}
+.monlabel{min-width:104px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+.tools{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;
+  padding:7px 12px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  transition:.15s}
+.btn:hover{background:#f6f8fb;border-color:#cbd5e1}
+.btn.on{background:#e8f0ff;border-color:#b9d2ff;color:var(--primary);font-weight:600}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.primary:hover{background:#2560d8}
+.btn.ghost{background:transparent}
+.btn.tiny{padding:4px 8px;font-size:12px;border-radius:7px}
+.btn.danger{color:var(--danger);border-color:#f7c6c2}
+.badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#eef2f7;
+  color:#5b6675;font-size:11px;display:inline-flex;align-items:center;justify-content:center}
+.badge.hot{background:#ffe4e0;color:#c22}
+
+.menu{position:relative}
+.drop{position:absolute;right:0;top:36px;min-width:198px;background:#fff;border:1px solid var(--line);
+  border-radius:10px;padding:6px;display:none;box-shadow:0 10px 24px rgba(16,24,40,.12);z-index:40}
+.drop.show{display:block}
+.drop button{display:block;width:100%;text-align:left;padding:8px 10px;border:0;background:transparent;
+  border-radius:7px;cursor:pointer;font-size:13px;color:var(--ink)}
+.drop button:hover{background:#f3f6fb}
+
+/* ---------- banner & legend ---------- */
+.banner{display:flex;align-items:center;gap:12px;padding:9px 16px;font-size:13px;
+  background:#eef4ff;border-bottom:1px solid #dbe7ff;color:#25457f}
+.banner.warnbar{background:#fff7e6;border-color:#ffe2ae;color:#8a5b00}
+.banner.hidden{display:none}
+.banner .sp{margin-left:auto}
+.banner button{font-size:12px;padding:4px 10px;border-radius:7px;border:1px solid #c7d9ff;
+  background:#fff;cursor:pointer;color:#25457f}
+.legend{display:flex;align-items:center;gap:16px;padding:8px 16px 4px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+/* ---------- grid ---------- */
+.wrap{margin:6px 12px 0;background:var(--card);border:1px solid var(--line);border-radius:12px;
+  overflow:auto;max-height:calc(100vh - 250px);box-shadow:0 1px 2px rgba(16,24,40,.04)}
+table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
+thead th{position:sticky;top:0;z-index:12;background:#fbfcfe}
+.corner{left:0;z-index:22 !important;width:118px;min-width:118px;text-align:left;padding:0 10px;
+  border-right:1px solid var(--line);border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);
+  font-weight:600;height:56px}
+.day{width:42px;min-width:42px;border-bottom:1px solid var(--line);border-left:1px solid #f1f4f8;
+  text-align:center;padding:5px 0 4px;font-weight:500}
+.day .dn{font-size:13px;font-weight:700;line-height:1.2}
+.day .dw{font-size:10px;color:#98a2b3;line-height:1.3}
+.day .dc{font-size:9px;color:#8d99aa;line-height:1.3;white-space:nowrap;letter-spacing:-.2px}
+.day.warn .dn{color:var(--warn)}
+.day.warn{background:#fffaf0}
+.day.today{background:#eef6ff}
+.day.today .dn{color:var(--primary)}
+.day.wknd .dw{color:#b45c5c}
+
+.rowhead{position:sticky;left:0;z-index:11;background:#fff;width:118px;min-width:118px;text-align:left;
+  padding:0 8px 0 10px;border-right:1px solid var(--line);border-bottom:1px solid #f1f4f8;cursor:pointer}
+.rowhead:hover{background:#f8fafd}
+.rowhead .nm{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px}
+.rowhead .dot{width:7px;height:7px;border-radius:50%;background:#cbd5e1;flex:none}
+.rowhead .mini{font-size:10px;color:var(--muted);margin-top:1px;opacity:0;transition:opacity .15s}
+tbody tr:hover .rowhead .mini,.rowhead:focus .mini{opacity:1}
+tbody tr:hover .rowhead{background:#f8fafd}
+
+td.cell{border-bottom:1px solid #f1f4f8;border-left:1px solid #f4f7fa;padding:0;height:46px;cursor:pointer}
+td.cell:hover{background:#f8fbff}
+.cbox{height:46px;display:flex;align-items:center;justify-content:center;position:relative;
+  font-size:12px;user-select:none}
+.cbox.s-early{background:var(--earlybg);color:var(--early);font-weight:600}
+.cbox.s-late{background:var(--latebg);color:var(--late);font-weight:600}
+.cbox.s-rest{background:var(--restbg);color:var(--rest)}
+.cbox.s-earlynone{background:#fff;color:#c8d2e0}
+.cbox .ot{position:absolute;top:2px;right:3px;font-size:9px;font-weight:700;color:#b42318;
+  background:#fff1ef;border:1px solid #ffd6d0;border-radius:5px;padding:0 3px;line-height:13px}
+.cbox.warnrun{box-shadow:inset 0 -3px 0 #f04438}
+.cbox.sel{outline:2px solid var(--primary);outline-offset:-2px;background:#eaf2ff !important}
+tbody tr:last-child td{border-bottom:0}
+.emptybox{padding:34px 0;text-align:center;color:var(--muted);font-size:13px}
+.emptybox button{margin-top:10px}
+
+/* ---------- stats ---------- */
+.printhead{display:none;font-size:16px;font-weight:700;margin:14px 14px 0}
+.stats{margin:12px 12px 26px;background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:12px 14px 6px;overflow:auto}
+.stats h4{margin:0 0 8px;font-size:13px;color:#445;font-weight:600}
+.stats table{font-size:12.5px}
+.stats th,.stats td{padding:6px 10px;text-align:center;border-bottom:1px solid #f1f4f8;white-space:nowrap}
+.stats th{color:var(--muted);font-weight:600;background:#fbfcfe;position:static}
+.stats td:first-child,.stats th:first-child{text-align:left;position:static;font-weight:600}
+.stats tfoot td{color:#334;font-weight:600;border-bottom:0}
+
+/* ---------- fill bar ---------- */
+.fillbar{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:35;
+  background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;
+  box-shadow:0 12px 30px rgba(16,24,40,.16);display:none;align-items:center;gap:8px;flex-wrap:wrap}
+.fillbar.show{display:flex}
+.fillbar .txt{font-size:13px;color:#334155;margin-right:4px}
+.fillbar .txt b{color:var(--primary)}
+
+/* ---------- modal / sheet ---------- */
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.42);display:none;align-items:center;
+  justify-content:center;z-index:60;padding:20px}
+.modal.show{display:flex}
+.sheet{background:#fff;border-radius:14px;width:100%;max-width:470px;max-height:88vh;overflow:auto;
+  box-shadow:0 20px 50px rgba(15,23,42,.28)}
+.sheet.wide{max-width:600px}
+.sheet-head{display:flex;align-items:flex-start;justify-content:space-between;padding:16px 16px 8px;border-bottom:1px solid #f1f4f8}
+.sheet-head h3{margin:0;font-size:15px}
+.sheet-head p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+.sheet-body{padding:14px 16px}
+.field{margin-bottom:14px}
+.field>label{display:block;font-size:12px;color:#64748b;margin-bottom:6px;font-weight:600}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{flex:1;min-width:66px;padding:9px 6px;border-radius:9px;border:1px solid var(--line);background:#fff;
+  cursor:pointer;font-size:13px;color:#475569}
+.chip:hover{background:#f7f9fc}
+.chip.on{border-color:var(--primary);background:#eaf2ff;color:var(--primary);font-weight:700}
+.chip.on.e{background:var(--earlybg);border-color:var(--earlyline);color:var(--early)}
+.chip.on.l{background:var(--latebg);border-color:#f0d5a0;color:var(--late)}
+.chip.on.r,.chip.on.dfr{background:var(--restbg);border-color:#cdd6e2;color:var(--rest)}
+.chip.on.dfe{background:var(--earlybg);border-color:var(--earlyline);color:var(--early)}
+.chip.on.dfl{background:var(--latebg);border-color:#f0d5a0;color:var(--late)}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.stepper button{width:38px;height:36px;border:0;background:#f7f9fc;cursor:pointer;font-size:16px;color:#475569}
+.stepper button:hover{background:#eef2f8}
+.stepper input{width:76px;height:36px;border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);
+  text-align:center;font-size:14px;outline:none;font-variant-numeric:tabular-nums}
+input[type=text],input[type=number]{font:inherit}
+.txtin{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;font-size:13px;outline:none}
+.txtin:focus{border-color:#9dc0ff;box-shadow:0 0 0 3px rgba(47,111,235,.08)}
+.hint{font-size:11.5px;color:#98a2b3;margin-top:6px}
+.sheet-foot{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid #f1f4f8;
+  position:sticky;bottom:0;background:#fff;border-radius:0 0 14px 14px}
+.sheet-foot .sp{flex:1}
+
+.staffrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f6f8fb}
+.staffrow input{flex:1;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+.staffrow .act{font-size:11px;color:#16a34a;background:#ecfdf3;padding:2px 7px;border-radius:6px;flex:none}
+.staffrow .off{font-size:11px;color:#8a94a6;background:#f1f4f8;padding:2px 7px;border-radius:6px;flex:none}
+.logrow{padding:10px 0;border-bottom:1px solid #f4f7fa;font-size:12.5px}
+.logrow .l1{color:#1f2937}
+.logrow .l2{color:#98a2b3;font-size:11px;margin-top:2px}
+.logrow button{float:right;font-size:11px;padding:3px 8px;border-radius:6px;border:1px solid #e5e9f0;background:#fff;cursor:pointer;color:#475569}
+.logrow button:hover{background:#f7f9fc}
+
+/* ---------- toast ---------- */
+.toast{position:fixed;left:50%;bottom:78px;transform:translateX(-50%) translateY(10px);
+  background:#12213a;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;
+  display:flex;align-items:center;gap:12px;opacity:0;pointer-events:none;transition:.2s;z-index:70;max-width:88vw}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
+.toast button{background:rgba(255,255,255,.14);border:0;color:#fff;padding:5px 10px;border-radius:7px;cursor:pointer;font-size:12px}
+
+@media print{
+  .printhead{display:block !important}
+  body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .top,.legend,.banner,.fillbar,.toast,.modal{display:none !important}
+  .wrap{max-height:none;border:0;margin:0;overflow:visible;box-shadow:none}
+  .stats{margin:8px 0 0;border:0;padding:0}
+  body{background:#fff}
+  table{font-size:11px}
+  @page{size:A4 landscape;margin:10mm}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="title">排班记录表<small>早班 / 晚班 / 休息</small></div>
+  <button class="icon" id="btnHelp" title="使用说明">?</button>
+  <div class="monnav">
+    <button class="icon" id="prevMon" title="上个月">‹</button>
+    <div class="monlabel" id="monLabel">—</div>
+    <button class="icon" id="nextMon" title="下个月">›</button>
+    <button class="btn tiny ghost" id="btnToday">回到本月</button>
+  </div>
+  <div class="tools">
+    <button class="btn" id="btnStaff">人员</button>
+    <button class="btn" id="btnBatch">批量填充</button>
+    <button class="btn" id="btnDate">按日期填</button>
+    <button class="btn" id="btnSwap">换班</button>
+    <button class="btn" id="btnLog">换班日志<span class="badge" id="logCount">0</span></button>
+    <button class="btn ghost" id="btnLock">历史月份只读</button>
+    <div class="menu">
+      <button class="btn" id="btnMore">导出 ▾</button>
+      <div class="drop" id="drop">
+        <button data-exp="csv">导出 CSV（Excel 可开）</button>
+        <button data-exp="json">备份 JSON</button>
+        <button data-exp="import">导入 JSON 备份</button>
+        <button data-exp="print">打印本月</button>
+      </div>
+    </div>
+    <input type="file" id="fileInput" accept=".json,application/json" hidden>
+  </div>
+</header>
+
+<div class="banner hidden" id="banner"></div>
+
+<div class="legend" id="legend">
+  <span><i style="background:#e3edff;border:1px solid #b9d2ff"></i>早班</span>
+  <span><i style="background:#fdefd6;border:1px solid #f2d9a8"></i>晚班</span>
+  <span><i style="background:#eaeef4;border:1px solid #cdd6e2"></i>休息</span>
+  <span><i style="background:#fff;border:1px dashed #cbd5e1"></i>未排</span>
+  <span>格子右上角 <b style="color:#b42318">+N</b> = 当天加班小时</span>
+  <span><i style="background:#f04438;height:3px;width:14px;border-radius:2px"></i>连续上班 ≥6 天</span>
+</div>
+
+<h2 class="printhead" id="printHead"></h2>
+<div class="wrap" id="wrap">
+  <table id="grid"></table>
+</div>
+
+<div class="stats" id="stats"></div>
+
+<div class="fillbar" id="fillbar">
+  <span class="txt" id="fillTxt"></span>
+  <button class="btn ghost" id="fillCancel">取消选择</button>
+</div>
+
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var KEY = "paiban.v1";
+  var WD  = "日一二三四五六";
+  var SHIFT = {
+    early:{label:"早班", short:"早", cls:"s-early"},
+    late :{label:"晚班", short:"晚", cls:"s-late"},
+    rest :{label:"休息", short:"休", cls:"s-rest"}
+  };
+
+  /* ---------- storage ---------- */
+  function defaultDB(){
+    return {version:1, staff:[], shiftLabels:{early:"08:00–16:00", late:"16:00–24:00"}, months:{}, swapLog:[]};
+  }
+  function load(){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(raw){
+        var o = JSON.parse(raw);
+        if(o && o.version === 1 && o.staff && o.months) {
+          o.swapLog = o.swapLog || [];
+          o.shiftLabels = o.shiftLabels || defaultDB().shiftLabels;
+          return o;
+        }
+      }
+    }catch(e){ console.warn("读取本地数据失败", e); }
+    return defaultDB();
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(db)); }
+    catch(e){ toast("保存失败：浏览器存储空间不足或被禁用"); }
+  }
+
+  var db = load();
+  var now = new Date();
+  var view = {y: now.getFullYear(), m: now.getMonth() + 1};
+  var mode = "edit";            // edit | batch | swap
+  var batchAnchor = null;       // {sid, date}
+  var swapFirst = null;         // {sid, date}
+  var unlocked = {};            // monthKey -> true（本次打开会话内解锁）
+
+  /* ---------- helpers ---------- */
+  function p2(n){ return (n < 10 ? "0" : "") + n; }
+  function mk(){ return view.y + "-" + p2(view.m); }
+  function curMk(){ var d = new Date(); return d.getFullYear() + "-" + p2(d.getMonth() + 1); }
+  function daysInMonth(){ return new Date(view.y, view.m, 0).getDate(); }
+  function dateStr(d){ return mk() + "-" + p2(d); }
+  function dstr(d){ return view.y + "-" + p2(view.m) + "-" + p2(d); }
+  function todayStr(){ var d = new Date(); return d.getFullYear() + "-" + p2(d.getMonth()+1) + "-" + p2(d.getDate()); }
+  function weekdayOf(dateStrV){
+    var i = (new Date(dateStrV + "T00:00:00")).getDay();
+    return WD.charAt(i);
+  }
+  function uid(p){ return (p||"id") + Math.random().toString(36).slice(2,8) + Date.now().toString(36).slice(-3); }
+  function esc(s){
+    return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+  }
+  function ensureMonth(mkValue){
+    var m = db.months[mkValue];
+    if(!m){ m = db.months[mkValue] = {}; }
+    if(!m._names){
+      var snap = {};
+      db.staff.filter(function(s){return s.active;}).forEach(function(s){ snap[s.id] = s.name; });
+      m._names = snap;
+    }
+    return m;
+  }
+  function nameFor(mkValue, sid){
+    var m = db.months[mkValue];
+    if(m && m._names && m._names[sid]) return m._names[sid];
+    var s = db.staff.filter(function(x){return x.id === sid;})[0];
+    return s ? s.name : "已删除人员";
+  }
+  function readCell(mkValue, date, sid){
+    var m = db.months[mkValue];
+    var row = m && m[date];
+    var c = row && row[sid];
+    if(!c) return {state:null, ot:0, otNote:"", note:""};
+    return {state:c.state||null, ot:c.ot||0, otNote:c.otNote||"", note:c.note||""};
+  }
+  function writeCell(mkValue, date, sid, obj){
+    var m = ensureMonth(mkValue);
+    if(!m[date]) m[date] = {};
+    m[date][sid] = obj;
+  }
+  function hasData(mkValue, sid){
+    var m = db.months[mkValue];
+    if(!m) return false;
+    var keys = Object.keys(m);
+    for(var i=0;i<keys.length;i++){
+      if(keys[i].charAt(0) === "_") continue;
+      var r = m[keys[i]];
+      if(r && r[sid]) return true;
+    }
+    return false;
+  }
+  function staffForMonth(mkValue){
+    return db.staff.filter(function(s){ return s.active || hasData(mkValue, s.id); });
+  }
+  function isLocked(){
+    var k = mk();
+    if(k < curMk() && !unlocked[k]) return true;
+    return false;
+  }
+  function activeStaff(){ return db.staff.filter(function(s){return s.active;}); }
+
+  /* ---------- render ---------- */
+  var gridEl   = document.getElementById("grid");
+  var statsEl  = document.getElementById("stats");
+  var bannerEl = document.getElementById("banner");
+  var fillbar  = document.getElementById("fillbar");
+
+  function renderAll(){
+    document.getElementById("monLabel").textContent = view.y + "年" + view.m + "月";
+    document.getElementById("printHead").textContent = view.y + "年" + view.m + "月 排班表";
+    document.getElementById("btnLock").style.display = mk() < curMk() ? "" : "none";
+    document.getElementById("btnLock").textContent = isLocked() ? "历史月份只读" : "转为只读";
+    document.getElementById("logCount").textContent = db.swapLog.length;
+    document.getElementById("logCount").className = "badge" + (db.swapLog.length ? " hot" : "");
+    renderBanner();
+    renderGrid();
+    renderStats();
+    renderTools();
+    document.getElementById("legend").innerHTML =
+      '<span><i style="background:#e3edff;border:1px solid #b9d2ff"></i>早班 ' + esc(db.shiftLabels.early) + '</span>' +
+      '<span><i style="background:#fdefd6;border:1px solid #f2d9a8"></i>晚班 ' + esc(db.shiftLabels.late) + '</span>' +
+      '<span><i style="background:#eaeef4;border:1px solid #cdd6e2"></i>休息</span>' +
+      '<span><i style="background:#fff;border:1px dashed #cbd5e1"></i>未排</span>' +
+      '<span>格子右上角 <b style="color:#b42318">+N</b> = 当天加班小时</span>' +
+      '<span><i style="background:#f04438;height:3px;width:14px;border-radius:2px"></i>连续上班 ≥6 天</span>';
+  }
+
+  function renderTools(){
+    document.getElementById("btnBatch").className = "btn" + (mode === "batch" ? " on" : "");
+    document.getElementById("btnSwap").className  = "btn" + (mode === "swap" ? " on" : "");
+    fillbar.className = "fillbar" + (batchAnchor ? " show" : "");
+  }
+
+  function renderBanner(){
+    var html = "";
+    if(isLocked()){
+      html = '历史月份 <b>' + mk() + '</b> 默认只读，避免误改已发生的排班。' +
+             '<span class="sp"></span><button id="bnUnlock">解锁编辑</button>';
+      bannerEl.innerHTML = html;
+      bannerEl.className = "banner warnbar";
+      var u = document.getElementById("bnUnlock");
+      if(u) u.onclick = function(){ unlocked[mk()] = true; renderAll(); };
+      return;
+    }
+    if(mode === "batch"){
+      html = batchAnchor
+        ? '已选起点 <b>' + batchAnchor.date.slice(-2) + '日 ' + esc(nameFor(mk(), batchAnchor.sid)) + '</b>，再点这个人的结束日期（点「整月」可一次铺满）'
+        : '批量填充：先点某人的起点格子，再点同一人的结束格（只点一格 = 只填这一天）';
+      html += '<span class="sp"></span>' +
+              '<button id="bnMonth">整月铺满</button><button id="bnCancel">退出</button>';
+      bannerEl.innerHTML = html;
+      bannerEl.className = "banner";
+      var c1 = document.getElementById("bnCancel");
+      if(c1) c1.onclick = function(){ setMode("edit"); };
+      var m1 = document.getElementById("bnMonth");
+      if(m1) m1.onclick = function(){
+        var sid = batchAnchor ? batchAnchor.sid : (activeStaff()[0] && activeStaff()[0].id);
+        if(!sid){ toast("先添加人员"); return; }
+        openFillSheet(sid, 1, daysInMonth());
+      };
+      if(batchAnchor){
+        fillbar.className = "fillbar show";
+        fillbar.querySelector(".txt").innerHTML = "将填充 <b>" + esc(nameFor(mk(), batchAnchor.sid)) + " " + batchAnchor.date.slice(-2) + "日</b>";
+      } else {
+        fillbar.className = "fillbar";
+      }
+      return;
+    }
+    if(mode === "swap"){
+      html = swapFirst
+        ? '已选 <b>' + swapFirst.date.slice(-2) + '日 ' + esc(nameFor(mk(), swapFirst.sid)) + '</b>，再点第二个格子完成互换'
+        : '换班模式：依次点两个人的格子，内容互换并自动写入换班日志';
+      html += '<span class="sp"></span><button id="bnCancel2">退出</button>';
+      bannerEl.innerHTML = html;
+      bannerEl.className = "banner";
+      var c2 = document.getElementById("bnCancel2");
+      if(c2) c2.onclick = function(){ setMode("edit"); };
+      return;
+    }
+    if(mk() < curMk()){
+      bannerEl.innerHTML = '历史月份 <b>' + mk() + '</b> 已解锁，可以修改。' +
+        '<span class="sp"></span><button id="bnRelock">恢复只读</button>';
+      bannerEl.className = "banner";
+      var rl = document.getElementById("bnRelock");
+      if(rl) rl.onclick = function(){ delete unlocked[mk()]; renderAll(); };
+      return;
+    }
+    bannerEl.className = "banner hidden";
+    fillbar.className = "fillbar";
+  }
+
+  function renderGrid(){
+    var n = daysInMonth();
+    var rows = staffForMonth(mk());
+    var dayStats = {};
+    var runFlags = {};
+    var any = false;
+
+    for(var d=1; d<=n; d++) dayStats[d] = {early:0, late:0};
+
+    rows.forEach(function(s){
+      var run = 0;
+      for(var d=1; d<=n; d++){
+        var c = readCell(mk(), dstr(d), s.id);
+        if(c.state){
+          any = true;
+          if(c.state === "early") dayStats[d].early++;
+          if(c.state === "late")  dayStats[d].late++;
+          if(c.state === "early" || c.state === "late"){
+            run++;
+            if(run >= 6) runFlags[s.id + "|" + d] = true;
+          } else { run = 0; }
+        } else { run = 0; }
+      }
+    });
+
+    var html = "<thead><tr><th class='corner'>人员 / 日期</th>";
+    for(var d2=1; d2<=n; d2++){
+      var ds = dstr(d2);
+      var wd = weekdayOf(ds);
+      var isToday = ds === todayStr();
+      var isWknd = (new Date(ds + "T00:00:00")).getDay() === 0 || (new Date(ds + "T00:00:00")).getDay() === 6;
+      var warn = any && dayStats[d2].early === 0;
+      html += "<th class='day" + (isToday?" today":"") + (warn?" warn":"") + (isWknd?" wknd":"") + "'>" +
+                "<div class='dn'>" + d2 + "</div>" +
+                "<div class='dw'>" + wd + "</div>" +
+                "<div class='dc'>早" + dayStats[d2].early + " 晚" + dayStats[d2].late + "</div>" +
+              "</th>";
+    }
+    html += "</tr></thead><tbody>";
+
+    if(!rows.length){
+      html += "<tr><td class='emptybox' colspan='" + (n+1) + "'>还没有人员。<br>" +
+              "<button class='btn primary' id='emptyAdd'>添加人员</button></td></tr>";
+    }
+
+    rows.forEach(function(s){
+      var cnt = {early:0, late:0, rest:0, empty:0, ot:0};
+      html += "<tr><th class='rowhead' data-sid='" + s.id + "'>" +
+                "<div class='nm'><i class='dot' style='background:" + (s.active ? "#2f6feb" : "#cbd5e1") + "'></i>" +
+                  esc(nameFor(mk(), s.id)) + "</div>" +
+                "<div class='mini'>" + (s.active ? "点击改名 / 停用" : "已停用（历史可见）") + "</div>" +
+              "</th>";
+      for(var d3=1; d3<=n; d3++){
+        var c = readCell(mk(), dstr(d3), s.id);
+        var st = c.state;
+        if(st === "early") cnt.early++; else if(st === "late") cnt.late++;
+        else if(st === "rest") cnt.rest++; else cnt.empty++;
+        cnt.ot += (c.ot || 0);
+
+        var sel = "";
+        if(batchAnchor && batchAnchor.sid === s.id && batchAnchor.date === dstr(d3)) sel = " sel";
+        if(swapFirst && swapFirst.sid === s.id && swapFirst.date === dstr(d3)) sel = " sel";
+
+        var cls = "cbox";
+        if(st === "early") cls += " " + SHIFT.early.cls;
+        else if(st === "late") cls += " " + SHIFT.late.cls;
+        else if(st === "rest") cls += " " + SHIFT.rest.cls;
+        else cls += " s-earlynone";
+        if(runFlags[s.id + "|" + d3]) cls += " warnrun";
+        if(sel) cls += sel;
+
+        var otHtml = (c.ot > 0) ? "<span class='ot'>+" + (c.ot % 1 === 0 ? c.ot : c.ot.toFixed(1)) + "</span>" : "";
+        var label = st ? SHIFT[st].short : "";
+        html += "<td class='cell' data-sid='" + s.id + "' data-date='" + dstr(d3) + "'>" +
+                  "<div class='" + cls + "'>" + label + otHtml + "</div>" +
+                "</td>";
+      }
+      html += "</tr>";
+      s._cnt = cnt; // 临时挂载，供统计使用
+    });
+
+    html += "</tbody>";
+    gridEl.innerHTML = html;
+
+    var ea = document.getElementById("emptyAdd");
+    if(ea) ea.onclick = openStaffSheet;
+  }
+
+  function renderStats(){
+    var n = daysInMonth();
+    var rows = staffForMonth(mk());
+    var tot = {early:0, late:0, rest:0, empty:0, ot:0};
+
+    var head = "<h4>本月统计（" + view.y + "年" + view.m + "月 · 共 " + n + " 天）</h4>" +
+      "<table><thead><tr><th>人员</th><th>早班</th><th>晚班</th><th>休息</th><th>未排</th><th>上班合计</th><th>加班(小时)</th></tr></thead><tbody>";
+
+    if(!rows.length){
+      statsEl.innerHTML = head + "<tr><td colspan='7' style='color:#98a2b3'>暂无数据</td></tr></tbody></table>";
+      return;
+    }
+
+    var body = "";
+    rows.forEach(function(s){
+      var c = {early:0, late:0, rest:0, empty:0, ot:0};
+      for(var d=1; d<=n; d++){
+        var cell = readCell(mk(), dstr(d), s.id);
+        if(cell.state === "early") c.early++;
+        else if(cell.state === "late") c.late++;
+        else if(cell.state === "rest") c.rest++;
+        else c.empty++;
+        c.ot += (cell.ot || 0);
+      }
+      tot.early += c.early; tot.late += c.late; tot.rest += c.rest; tot.empty += c.empty; tot.ot += c.ot;
+      body += "<tr><td>" + esc(nameFor(mk(), s.id)) + "</td>" +
+              "<td>" + c.early + "</td><td>" + c.late + "</td><td>" + c.rest + "</td>" +
+              "<td>" + c.empty + "</td><td><b>" + (c.early + c.late) + "</b></td>" +
+              "<td>" + (c.ot % 1 === 0 ? c.ot : c.ot.toFixed(1)) + "</td></tr>";
+    });
+
+    statsEl.innerHTML = head + body +
+      "<tr style='border-top:1px solid #e9edf3;font-weight:600'><td>合计</td>" +
+      "<td>" + tot.early + "</td><td>" + tot.late + "</td><td>" + tot.rest + "</td><td>" + tot.empty + "</td>" +
+      "<td>" + (tot.early + tot.late) + "</td><td>" + (tot.ot % 1 === 0 ? tot.ot : tot.ot.toFixed(1)) + "</td></tr>" +
+      "</tbody></table>";
+  }
+
+  /* ---------- modal ---------- */
+  var modalEl = document.getElementById("modal");
+  var sheetEl = document.getElementById("sheet");
+  function showSheet(html, wide){
+    sheetEl.className = "sheet" + (wide ? " wide" : "");
+    sheetEl.innerHTML = html;
+    modalEl.className = "modal show";
+    return sheetEl;
+  }
+  function closeSheet(){
+    modalEl.className = "modal";
+    sheetEl.innerHTML = "";
+  }
+  modalEl.addEventListener("click", function(e){
+    if(e.target === modalEl) closeSheet();
+  });
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Escape"){ closeSheet(); }
+  });
+
+  /* ---------- cell editing ---------- */
+  function openCell(sid, date){
+    if(isLocked()){ toast("历史月份为只读，先点右上「解锁编辑」"); return; }
+    var c = readCell(mk(), date, sid);
+    var state = c.state;
+    var name = nameFor(mk(), sid);
+
+    var html =
+      "<div class='sheet-head'><div>" +
+        "<h3>" + date.slice(5) + " 星期" + weekdayOf(date) + "</h3>" +
+        "<p>" + esc(name) + " · " + (state ? SHIFT[state].label : "未排") + "</p>" +
+      "</div><button class='icon' id='shClose'>✕</button></div>" +
+      "<div class='sheet-body'>" +
+        "<div class='field'><label>班次</label><div class='chips'>" +
+          "<button class='chip" + (state===null?" on":"") + "' data-st='null'>未排</button>" +
+          "<button class='chip e" + (state==="early"?" on":"") + "' data-st='early'>早班</button>" +
+          "<button class='chip l" + (state==="late"?" on":"") + "' data-st='late'>晚班</button>" +
+          "<button class='chip r" + (state==="rest"?" on":"") + "' data-st='rest'>休息</button>" +
+        "</div><div class='hint'>早班 " + esc(db.shiftLabels.early) + "　晚班 " + esc(db.shiftLabels.late) + "</div></div>" +
+        "<div class='field'><label>加班小时</label>" +
+          "<div class='stepper'><button id='otMinus'>−</button>" +
+          "<input id='otInput' type='number' min='0' max='24' step='0.5' value='" + (c.ot || 0) + "'>" +
+          "<button id='otPlus'>+</button></div>" +
+          "<div class='hint'>按 0.5 小时递增，0 表示没有加班</div></div>" +
+        "<div class='field'><label>加班备注</label>" +
+          "<input class='txtin' id='otNote' type='text' maxlength='40' value='" + esc(c.otNote) + "' placeholder='例如：补货、替班、盘点'></div>" +
+        "<div class='field'><label>备注</label>" +
+          "<input class='txtin' id='noteIn' type='text' maxlength='40' value='" + esc(c.note) + "' placeholder='可留空'></div>" +
+      "</div>" +
+      "<div class='sheet-foot'>" +
+        "<button class='btn ghost danger' id='shClear'>清空本格</button><span class='sp'></span>" +
+        "<button class='btn' id='shCancel'>取消</button>" +
+        "<button class='btn primary' id='shSave'>保存</button>" +
+      "</div>";
+
+    var sheet = showSheet(html);
+    sheet.querySelector("#shClose").onclick = closeSheet;
+    sheet.querySelector("#shCancel").onclick = closeSheet;
+
+    var chips = sheet.querySelectorAll(".chip");
+    for(var i=0;i<chips.length;i++){
+      chips[i].onclick = function(){
+        var v = this.getAttribute("data-st");
+        state = (v === "null") ? null : v;
+        for(var j=0;j<chips.length;j++) chips[j].className = "chip";
+        this.className = "chip on " + (state === "early" ? "e" : state === "late" ? "l" : state === "rest" ? "r" : "");
+      };
+    }
+
+    var otIn = sheet.querySelector("#otInput");
+    function step(delta){
+      var v = parseFloat(otIn.value) || 0;
+      v = Math.max(0, Math.min(24, v + delta));
+      otIn.value = (v % 1 === 0 ? v : v.toFixed(1));
+    }
+    sheet.querySelector("#otMinus").onclick = function(){ step(-0.5); };
+    sheet.querySelector("#otPlus").onclick  = function(){ step(0.5); };
+    otIn.onblur = function(){
+      var v = Math.max(0, Math.min(24, parseFloat(otIn.value) || 0));
+      v = Math.round(v * 2) / 2;
+      otIn.value = (v % 1 === 0 ? v : v.toFixed(1));
+    };
+
+    function apply(obj){ writeCell(mk(), date, sid, obj); save(); renderAll(); closeSheet(); }
+
+    sheet.querySelector("#shSave").onclick = function(){
+      var ot = Math.round((parseFloat(otIn.value) || 0) * 2) / 2;
+      ot = Math.max(0, Math.min(24, ot));
+      var obj = {
+        state: state,
+        ot: state === "rest" ? 0 : ot,
+        otNote: state === "rest" ? "" : sheet.querySelector("#otNote").value.trim(),
+        note: sheet.querySelector("#noteIn").value.trim()
+      };
+      apply(obj);
+      toast("已保存 " + date.slice(5) + " " + name);
+    };
+    sheet.querySelector("#shClear").onclick = function(){
+      apply({state:null, ot:0, otNote:"", note:""});
+      toast("已清空 " + date.slice(5) + " " + name);
+    };
+  }
+
+  /* ---------- batch fill ---------- */
+  function openFillSheet(sid, from, to){
+    var name = nameFor(mk(), sid);
+    var html =
+      "<div class='sheet-head'><div><h3>批量填充</h3>" +
+      "<p>" + esc(name) + " · " + from + "日 – " + to + "日（共 " + (to - from + 1) + " 天）</p></div>" +
+      "<button class='icon' id='bsClose'>✕</button></div>" +
+      "<div class='sheet-body'>" +
+        "<div class='field'><label>铺成什么</label><div class='chips'>" +
+          "<button class='btn' data-bf='early' style='flex:1'>早班</button>" +
+          "<button class='btn' data-bf='late' style='flex:1'>晚班</button>" +
+          "<button class='btn' data-bf='rest' style='flex:1'>休息</button>" +
+          "<button class='btn' data-bf='null' style='flex:1'>清空</button>" +
+        "</div><div class='hint'>会覆盖这一区间原有的班次与加班记录，可先用「备份 JSON」留底。</div></div>" +
+      "</div>";
+    var sheet = showSheet(html);
+    sheet.querySelector("#bsClose").onclick = closeSheet;
+    var btns = sheet.querySelectorAll("[data-bf]");
+    for(var i=0;i<btns.length;i++){
+      btns[i].onclick = function(){
+        var v = this.getAttribute("data-bf");
+        fillRange(sid, from, to, (v === "null" ? null : v));
+        closeSheet();
+      };
+    }
+  }
+
+  function fillDays(sid, days, state){
+    for(var i=0; i<days.length; i++){
+      var d = days[i];
+      var old = readCell(mk(), dstr(d), sid);
+      writeCell(mk(), dstr(d), sid, {
+        state: state,
+        ot: (state === "early" || state === "late") ? (old.ot || 0) : 0,
+        otNote: (state === "early" || state === "late") ? (old.otNote || "") : "",
+        note: old.note || ""
+      });
+    }
+    save();
+    batchAnchor = null;
+    setMode("edit");
+    renderAll();
+  }
+
+  function fillRange(sid, from, to, state){
+    var days = [];
+    for(var d=from; d<=to; d++) days.push(d);
+    fillDays(sid, days, state);
+    toast("已填充 " + nameFor(mk(), sid) + " " + from + "–" + to + "日");
+  }
+
+  /* ---------- 按日期批量排班 ---------- */
+  function parseDayExpr(expr, max){
+    var res = {days:[], bad:[]};
+    var raw = String(expr == null ? "" : expr).trim();
+    if(!raw) return res;
+    if(/^(整月|全月|本月)$/.test(raw)){
+      for(var i=1; i<=max; i++) res.days.push(i);
+      return res;
+    }
+    var toks = raw.replace(/[，、；;：:\s]+/g, ",").split(",");
+    for(var t=0; t<toks.length; t++){
+      var tok = toks[t];
+      if(!tok) continue;
+      var m = tok.match(/^(\d{1,2})(?:[日号])?(?:[-~～到至](\d{1,2})(?:[日号])?)?$/);
+      if(!m){ res.bad.push(tok); continue; }
+      var a = parseInt(m[1], 10), b = m[2] ? parseInt(m[2], 10) : a;
+      if(a < 1 || b < 1 || a > max || b > max){ res.bad.push(tok); continue; }
+      var lo = Math.min(a, b), hi = Math.max(a, b);
+      for(var d=lo; d<=hi; d++){ if(res.days.indexOf(d) < 0) res.days.push(d); }
+    }
+    res.days.sort(function(x, y){ return x - y; });
+    return res;
+  }
+
+  function openDateFillSheet(presetSid){
+    var list = staffForMonth(mk());
+    if(!list.length){ toast("先添加人员"); return; }
+    var n = daysInMonth();
+    var opts = list.map(function(s){
+      return "<option value='" + s.id + "'" + (s.id === presetSid ? " selected" : "") + ">" +
+             esc(nameFor(mk(), s.id)) + "</option>";
+    }).join("");
+
+    var html =
+      "<div class='sheet-head'><div><h3>按日期批量排班</h3>" +
+      "<p>" + view.y + "年" + view.m + "月 · 一次可设定多天，不必连续</p></div>" +
+      "<button class='icon' id='dfClose'>✕</button></div>" +
+      "<div class='sheet-body'>" +
+        "<div class='field'><label>给谁排</label><select class='txtin' id='dfStaff'>" + opts + "</select></div>" +
+        "<div class='field'><label>日期（本月共 " + n + " 天）</label>" +
+          "<div style='display:flex;gap:8px'>" +
+            "<input class='txtin' id='dfExpr' placeholder='如：1-5, 8, 10-15, 22' autocomplete='off'>" +
+            "<button class='btn tiny' id='dfAll' style='flex:none'>整月</button>" +
+          "</div>" +
+          "<div class='hint' id='dfPrev'>用逗号分隔：1-5 表示连续 5 天，8 表示单天；也可直接输入「整月」</div>" +
+        "</div>" +
+        "<div class='field'><label>设成</label><div class='chips'>" +
+          "<button class='chip dfe on' data-dv='early'>早班</button>" +
+          "<button class='chip dfl' data-dv='late'>晚班</button>" +
+          "<button class='chip dfr' data-dv='rest'>休息</button>" +
+          "<button class='chip' data-dv='null'>清空</button>" +
+        "</div><div class='hint'>早班 / 晚班会保留原有的加班记录；休息与清空会清掉加班。</div></div>" +
+      "</div>" +
+      "<div class='sheet-foot'><span class='sp'></span>" +
+        "<button class='btn' id='dfCancel'>取消</button>" +
+        "<button class='btn primary' id='dfApply'>应用</button></div>";
+
+    var sheet = showSheet(html);
+    var exprIn = sheet.querySelector("#dfExpr");
+    var prevEl = sheet.querySelector("#dfPrev");
+    var staffSel = sheet.querySelector("#dfStaff");
+    var shift = "early";
+    var parsed = {days:[], bad:[]};
+
+    function refresh(){
+      parsed = parseDayExpr(exprIn.value, n);
+      var msg = "";
+      if(!exprIn.value.trim()){
+        msg = "用逗号分隔：1-5 表示连续 5 天，8 表示单天；也可直接输入「整月」";
+      } else if(parsed.days.length){
+        msg = "命中 <b>" + parsed.days.length + "</b> 天：" + parsed.days.join("、");
+      } else {
+        msg = "没有识别到有效日期";
+      }
+      if(parsed.bad.length){
+        msg += "　<span style='color:#d92d20'>无法识别：" + esc(parsed.bad.join("、")) + "（本月只有 " + n + " 天）</span>";
+      }
+      prevEl.innerHTML = msg;
+    }
+    exprIn.oninput = refresh;
+    exprIn.onkeydown = function(e){ if(e.key === "Enter"){ apply(); } };
+
+    sheet.querySelector("#dfClose").onclick = closeSheet;
+    sheet.querySelector("#dfCancel").onclick = closeSheet;
+    sheet.querySelector("#dfAll").onclick = function(){
+      exprIn.value = "1-" + n;
+      refresh();
+      exprIn.focus();
+    };
+
+    var chips = sheet.querySelectorAll("[data-dv]");
+    for(var i=0; i<chips.length; i++){
+      chips[i].onclick = function(){
+        shift = this.getAttribute("data-dv");
+        for(var j=0;j<chips.length;j++) chips[j].className = "chip";
+        this.className = "chip on " + (shift === "early" ? "dfe" : shift === "late" ? "dfl" : shift === "rest" ? "dfr" : "");
+      };
+    }
+
+    function apply(){
+      var sid = staffSel.value;
+      refresh();
+      if(!parsed.days.length){ toast("请先输入有效日期，如 1-5, 8, 10-15"); return; }
+      var state = (shift === "null") ? null : shift;
+      fillDays(sid, parsed.days, state);
+      closeSheet();
+      var label = state ? SHIFT[state].label : "清空";
+      var nm = nameFor(mk(), sid);
+      toast("已把 " + nm + " 的 " + parsed.days.length + " 天设为" + label);
+    }
+    sheet.querySelector("#dfApply").onclick = apply;
+    exprIn.focus();
+    refresh();
+  }
+
+  /* ---------- swap ---------- */
+  function doSwap(a, b){
+    var before = {
+      a: readCell(mk(), a.date, a.sid),
+      b: readCell(mk(), b.date, b.sid)
+    };
+    writeCell(mk(), a.date, a.sid, before.b);
+    writeCell(mk(), b.date, b.sid, before.a);
+
+    var entry = {
+      id: uid("w"),
+      at: new Date().toISOString(),
+      month: mk(),
+      a: {sid: a.sid, name: nameFor(mk(), a.sid), date: a.date},
+      b: {sid: b.sid, name: nameFor(mk(), b.sid), date: b.date},
+      before: before
+    };
+    db.swapLog.push(entry);
+    save();
+    swapFirst = null;
+    setMode("edit");
+    renderAll();
+    toast("已互换：" + a.date.slice(5) + " " + entry.a.name + " ⇄ " + b.date.slice(5) + " " + entry.b.name,
+      "撤销", function(){ undoSwap(entry.id); });
+  }
+
+  function undoSwap(id){
+    var idx = -1;
+    for(var i=0;i<db.swapLog.length;i++){ if(db.swapLog[i].id === id){ idx = i; break; } }
+    if(idx < 0) return;
+    var e = db.swapLog[idx];
+    writeCell(e.month, e.a.date, e.a.sid, e.before.a);
+    writeCell(e.month, e.b.date, e.b.sid, e.before.b);
+    db.swapLog.splice(idx, 1);
+    save();
+    renderAll();
+    toast("已撤销该次换班");
+  }
+
+  /* ---------- staff ---------- */
+  function openStaffSheet(){
+    var rows = db.staff.map(function(s){
+      return "<div class='staffrow'>" +
+        "<input class='sname' data-id='" + s.id + "' value='" + esc(s.name) + "' maxlength='10'>" +
+        "<span class='" + (s.active ? "act" : "off") + "'>" + (s.active ? "在岗" : "停用") + "</span>" +
+        "<button class='btn tiny' data-toggle='" + s.id + "'>" + (s.active ? "停用" : "启用") + "</button>" +
+      "</div>";
+    }).join("");
+
+    var html =
+      "<div class='sheet-head'><div><h3>人员与班次时段</h3>" +
+      "<p>最多 5 位在岗人员 · 改名后新月份生效</p></div>" +
+      "<button class='icon' id='stClose'>✕</button></div>" +
+      "<div class='sheet-body'>" +
+        "<div class='field'><label>人员（点输入框直接改名）</label>" + (rows || "<div class='hint'>还没有人员</div>") +
+          "<div class='staffrow' style='border-bottom:0;margin-top:6px'>" +
+            "<input id='newName' type='text' maxlength='10' placeholder='新同事姓名'>" +
+            "<button class='btn tiny' id='addStaff'>+ 添加</button>" +
+          "</div>" +
+        "</div>" +
+        "<div class='field'><label>班次时段（仅作标签，不参与计算）</label>" +
+          "<div style='display:flex;gap:8px'>" +
+            "<input class='txtin' id='slEarly' value='" + esc(db.shiftLabels.early) + "' placeholder='早班时段'>" +
+            "<input class='txtin' id='slLate' value='" + esc(db.shiftLabels.late) + "' placeholder='晚班时段'>" +
+          "</div>" +
+        "</div>" +
+      "</div>" +
+      "<div class='sheet-foot'><span class='sp'></span><button class='btn primary' id='stDone'>完成</button></div>";
+
+    var sheet = showSheet(html);
+    sheet.querySelector("#stClose").onclick = closeSheet;
+    sheet.querySelector("#stDone").onclick = closeSheet;
+
+    var names = sheet.querySelectorAll(".sname");
+    for(var i=0;i<names.length;i++){
+      names[i].onchange = function(){
+        var id = this.getAttribute("data-id");
+        var v = this.value.trim() || "未命名";
+        this.value = v;
+        db.staff.forEach(function(s){ if(s.id === id) s.name = v; });
+        save(); renderAll();
+      };
+    }
+    var tg = sheet.querySelectorAll("[data-toggle]");
+    for(var j=0;j<tg.length;j++){
+      tg[j].onclick = function(){
+        var id = this.getAttribute("data-toggle");
+        var s = db.staff.filter(function(x){return x.id === id;})[0];
+        if(!s) return;
+        if(!s.active && activeStaff().length >= 5){ toast("最多 5 位在岗人员"); return; }
+        s.active = !s.active;
+        save(); openStaffSheet(); renderAll();
+      };
+    }
+    var addBtn = sheet.querySelector("#addStaff");
+    var newIn  = sheet.querySelector("#newName");
+    function addOne(){
+      var v = newIn.value.trim();
+      if(!v){ toast("请输入姓名"); return; }
+      if(activeStaff().length >= 5){ toast("最多 5 位在岗人员"); return; }
+      db.staff.push({id: uid("s"), name: v, active: true});
+      save(); openStaffSheet(); renderAll();
+      toast("已添加 " + v);
+    }
+    addBtn.onclick = addOne;
+    newIn.onkeydown = function(e){ if(e.key === "Enter") addOne(); };
+
+    var slE = sheet.querySelector("#slEarly");
+    var slL = sheet.querySelector("#slLate");
+    function syncLabels(){
+      db.shiftLabels.early = slE.value.trim() || "08:00–16:00";
+      db.shiftLabels.late  = slL.value.trim() || "16:00–24:00";
+      save(); renderAll();
+    }
+    slE.onchange = syncLabels; slL.onchange = syncLabels;
+  }
+
+  /* ---------- log ---------- */
+  function openLogSheet(){
+    var list = db.swapLog.slice().reverse();
+    var html =
+      "<div class='sheet-head'><div><h3>换班日志</h3><p>共 " + list.length + " 条 · 按时间倒序</p></div>" +
+      "<button class='icon' id='lgClose'>✕</button></div><div class='sheet-body' id='lgBody'>" +
+      (list.length ? list.map(function(e){
+        var t = new Date(e.at);
+        var when = t.getFullYear() + "-" + p2(t.getMonth()+1) + "-" + p2(t.getDate()) + " " + p2(t.getHours()) + ":" + p2(t.getMinutes());
+        return "<div class='logrow'>" +
+          "<button data-undo='" + e.id + "'>撤销</button>" +
+          "<div class='l1'><b>" + esc(e.a.name) + "</b> " + e.a.date.slice(5) + " ⇄ <b>" + esc(e.b.name) + "</b> " + e.b.date.slice(5) + "</div>" +
+          "<div class='l2'>" + when + " · " + (e.before.a.state ? SHIFT[e.before.a.state].short : "未排") +
+          " ⇄ " + (e.before.b.state ? SHIFT[e.before.b.state].short : "未排") + "</div>" +
+        "</div>";
+      }).join("") : "<div class='hint'>还没有换班记录。在「换班」模式下依次点两个格子即可。</div>") +
+      "</div><div class='sheet-foot'><span class='sp'></span><button class='btn' id='lgDone'>关闭</button></div>";
+
+    var sheet = showSheet(html, true);
+    sheet.querySelector("#lgClose").onclick = closeSheet;
+    sheet.querySelector("#lgDone").onclick = closeSheet;
+    var ub = sheet.querySelectorAll("[data-undo]");
+    for(var i=0;i<ub.length;i++){
+      ub[i].onclick = function(){
+        undoSwap(this.getAttribute("data-undo"));
+        openLogSheet();
+      };
+    }
+  }
+
+  /* ---------- export / import ---------- */
+  function download(name, text, mime){
+    var blob = new Blob([text], {type: mime || "text/plain;charset=utf-8"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
+  }
+
+  function exportCSV(){
+    var n = daysInMonth();
+    var rows = staffForMonth(mk());
+    var head = ["姓名"];
+    for(var d=1; d<=n; d++) head.push(d + "日(" + weekdayOf(dstr(d)) + ")");
+    head.push("早班", "晚班", "休息", "未排", "加班(h)");
+
+    var lines = [head.join(",")];
+    rows.forEach(function(s){
+      var arr = [nameFor(mk(), s.id)];
+      var c = {e:0,l:0,r:0,u:0,ot:0};
+      for(var d2=1; d2<=n; d2++){
+        var cell = readCell(mk(), dstr(d2), s.id);
+        var txt = cell.state === "early" ? "早" : cell.state === "late" ? "晚" : cell.state === "rest" ? "休" : "";
+        if(cell.ot > 0) txt += (txt ? "+" : "") + cell.ot + "h";
+        arr.push(txt);
+        if(cell.state === "early") c.e++; else if(cell.state === "late") c.l++;
+        else if(cell.state === "rest") c.r++; else c.u++;
+        c.ot += cell.ot || 0;
+      }
+      arr.push(c.e, c.l, c.r, c.u, c.ot);
+      lines.push(arr.join(","));
+    });
+
+    download("排班_" + mk() + ".csv", "\uFEFF" + lines.join("\r\n"), "text/csv;charset=utf-8");
+    toast("已导出 CSV");
+  }
+
+  function exportJSON(){
+    download("排班备份_" + mk() + ".json", JSON.stringify(db, null, 2), "application/json");
+    toast("已导出备份，请另存好这份文件");
+  }
+
+  function importJSON(file){
+    var fr = new FileReader();
+    fr.onload = function(){
+      try{
+        var o = JSON.parse(fr.result);
+        if(!o || !o.staff || !o.months) throw new Error("格式不对");
+        if(!confirm("导入会覆盖当前全部数据，确定继续？"))
+          return;
+        db = {
+          version: 1,
+          staff: o.staff,
+          shiftLabels: o.shiftLabels || defaultDB().shiftLabels,
+          months: o.months,
+          swapLog: o.swapLog || []
+        };
+        save(); renderAll(); closeSheet();
+        toast("导入成功，共 " + Object.keys(db.months).length + " 个月份数据");
+      }catch(err){
+        toast("导入失败：文件不是有效的备份");
+      }
+    };
+    fr.readAsText(file, "utf-8");
+  }
+
+  /* ---------- toast ---------- */
+  var toastEl = document.getElementById("toast");
+  var toastTimer = null;
+  function toast(msg, actionLabel, actionFn){
+    var html = "<span>" + esc(msg) + "</span>";
+    if(actionLabel) html += "<button id='toastAct'>" + esc(actionLabel) + "</button>";
+    toastEl.innerHTML = html;
+    toastEl.className = "toast show";
+    if(actionLabel){
+      var b = document.getElementById("toastAct");
+      b.onclick = function(){ actionFn(); hideToast(); };
+    }
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, actionLabel ? 5200 : 2400);
+  }
+  function hideToast(){ toastEl.className = "toast"; }
+
+  /* ---------- mode ---------- */
+  function setMode(next){
+    mode = next;
+    batchAnchor = null;
+    swapFirst = null;
+    document.body.style.cursor = "";
+    renderAll();
+  }
+
+  /* ---------- events ---------- */
+  document.getElementById("prevMon").onclick = function(){
+    view.m--; if(view.m < 1){ view.m = 12; view.y--; }
+    setMode("edit");
+  };
+  document.getElementById("nextMon").onclick = function(){
+    view.m++; if(view.m > 12){ view.m = 1; view.y++; }
+    setMode("edit");
+  };
+  document.getElementById("btnToday").onclick = function(){
+    var d = new Date(); view.y = d.getFullYear(); view.m = d.getMonth() + 1;
+    setMode("edit");
+  };
+  function openHelpSheet(){
+    var html =
+      "<div class='sheet-head'><div><h3>怎么用</h3><p>三步就能排好一个月</p></div>" +
+      "<button class='icon' id='hpClose'>✕</button></div>" +
+      "<div class='sheet-body'>" +
+        "<div class='field'><label>1. 先把人加进来</label><div class='hint'>右上「人员」→ 输入姓名 → 添加，最多 5 人。在这里可以改名、停用，也能改早班/晚班的时段标签。</div></div>" +
+        "<div class='field'><label>2. 排班</label><div class='hint'>" +
+          "· 点单个格子：选早班/晚班/休息，顺手填加班小时和备注。<br>" +
+          "· 点「批量填充」：先点某人的起点格，再点同一人的结束格 → 选铺成什么，一次铺满整段。<br>" +
+          "· 点「按日期填」：选人 + 输入 1-5, 8, 10-15 这样的日期 → 选早/晚班，一次设定本月多天（不必连续）。<br>" +
+          "· 点人员名字：可以给这个人整月铺同一种班。" +
+        "</div></div>" +
+        "<div class='field'><label>3. 换班、看统计</label><div class='hint'>" +
+          "「换班」模式依次点两个格子即完成互换，并自动记日志，可随时撤销。底部是本月的班次与加班合计。<br>" +
+          "列头「早N 晚N」是当天在岗人数；列头变黄 = 当天没人上早班；格子底边红线 = 连续上班 ≥6 天。" +
+        "</div></div>" +
+        "<div class='field'><label>数据安全（重要）</label><div class='hint'>" +
+          "数据只存在这台电脑的这个浏览器里。换电脑、换浏览器、清理浏览器数据都会看不到原来的内容，" +
+          "所以建议每周点「导出 → 备份 JSON」存一份文件，需要时用「导入 JSON 备份」还原。" +
+        "</div></div>" +
+      "</div><div class='sheet-foot'><span class='sp'></span><button class='btn primary' id='hpDone'>知道了</button></div>";
+    var sheet = showSheet(html);
+    sheet.querySelector("#hpClose").onclick = closeSheet;
+    sheet.querySelector("#hpDone").onclick = closeSheet;
+  }
+
+  document.getElementById("btnHelp").onclick = openHelpSheet;
+  document.getElementById("btnStaff").onclick = openStaffSheet;
+  document.getElementById("btnLog").onclick = openLogSheet;
+  document.getElementById("btnBatch").onclick = function(){ setMode(mode === "batch" ? "edit" : "batch"); };
+  document.getElementById("btnDate").onclick = function(){ openDateFillSheet(null); };
+  document.getElementById("btnSwap").onclick = function(){ setMode(mode === "swap" ? "edit" : "swap"); };
+
+  document.getElementById("btnLock").onclick = function(){
+    var k = mk();
+    if(isLocked()) unlocked[k] = true;
+    else delete unlocked[k];
+    renderAll();
+  };
+
+  var moreBtn = document.getElementById("btnMore");
+  var dropEl  = document.getElementById("drop");
+  moreBtn.onclick = function(e){ e.stopPropagation(); dropEl.className = "drop" + (dropEl.classList.contains("show") ? "" : " show"); };
+  document.addEventListener("click", function(){ dropEl.className = "drop"; });
+  dropEl.onclick = function(e){
+    var act = e.target.getAttribute("data-exp");
+    if(!act) return;
+    if(act === "csv") exportCSV();
+    else if(act === "json") exportJSON();
+    else if(act === "import") document.getElementById("fileInput").click();
+    else if(act === "print") { document.getElementById("legend").innerHTML = document.getElementById("legend").innerHTML; window.print(); }
+  };
+  document.getElementById("fileInput").onchange = function(){
+    if(this.files && this.files[0]) importJSON(this.files[0]);
+    this.value = "";
+  };
+
+  document.getElementById("fillCancel").onclick = function(){ batchAnchor = null; renderAll(); };
+
+  gridEl.onclick = function(e){
+    var td = e.target.closest("td.cell");
+    var rh = e.target.closest("th.rowhead");
+
+    if(rh){
+      if(mode !== "edit"){ return; }
+      var sid0 = rh.getAttribute("data-sid");
+      var s = db.staff.filter(function(x){return x.id === sid0;})[0];
+      if(!s) return;
+      var html =
+        "<div class='sheet-head'><div><h3>" + esc(s.name) + "</h3><p>" +
+        (s.active ? "在岗" : "已停用") + " · 本月早班/晚班/休息可在格子里查看</p></div>" +
+        "<button class='icon' id='pClose'>✕</button></div>" +
+        "<div class='sheet-body'>" +
+          "<div class='field'><label>改名</label><input class='txtin' id='pName' value='" + esc(s.name) + "' maxlength='10'></div>" +
+          "<div class='field'><label>批量排班</label>" +
+            "<button class='btn' id='pFill' style='width:100%'>按日期一次设定多天</button>" +
+            "<div class='hint'>输入 1-5, 8, 10-15 这样的日期，或直接整月，一次设定「" + esc(s.name) + "」的早/晚班</div></div>" +
+        "</div>" +
+        "<div class='sheet-foot'><button class='btn ghost' id='pToggle'>" + (s.active ? "停用此人" : "重新启用") + "</button>" +
+        "<span class='sp'></span><button class='btn' id='pCancel'>取消</button><button class='btn primary' id='pSave'>保存</button></div>";
+      var sheet = showSheet(html);
+      sheet.querySelector("#pClose").onclick = closeSheet;
+      sheet.querySelector("#pCancel").onclick = closeSheet;
+      sheet.querySelector("#pFill").onclick = function(){
+        openDateFillSheet(s.id);
+      };
+      sheet.querySelector("#pToggle").onclick = function(){
+        if(!s.active && activeStaff().length >= 5){ toast("最多 5 位在岗人员"); return; }
+        s.active = !s.active; save(); closeSheet(); renderAll();
+        toast(s.active ? "已启用 " + s.name : "已停用 " + s.name);
+      };
+      sheet.querySelector("#pSave").onclick = function(){
+        var v = sheet.querySelector("#pName").value.trim();
+        if(v){ s.name = v; }
+        save(); closeSheet(); renderAll(); toast("已更新");
+      };
+      return;
+    }
+
+    if(!td) return;
+    var sid = td.getAttribute("data-sid");
+    var date = td.getAttribute("data-date");
+    if(isLocked()){ toast("历史月份为只读，先点右上「解锁编辑」"); return; }
+
+    if(mode === "batch"){
+      if(!batchAnchor || batchAnchor.sid !== sid){
+        batchAnchor = {sid: sid, date: date};
+        renderAll();
+        return;
+      }
+      var from = Math.min(parseInt(batchAnchor.date.slice(-2),10), parseInt(date.slice(-2),10));
+      var to   = Math.max(parseInt(batchAnchor.date.slice(-2),10), parseInt(date.slice(-2),10));
+      var sidKeep = batchAnchor.sid;
+      batchAnchor = null;
+      openFillSheet(sidKeep, from, to);
+      return;
+    }
+
+    if(mode === "swap"){
+      if(!swapFirst){ swapFirst = {sid: sid, date: date}; renderAll(); return; }
+      if(swapFirst.sid === sid && swapFirst.date === date){ swapFirst = null; renderAll(); return; }
+      doSwap({sid: swapFirst.sid, date: swapFirst.date}, {sid: sid, date: date});
+      return;
+    }
+
+    openCell(sid, date);
+  };
+
+  /* ---------- boot ---------- */
+  renderAll();
+  if(!db.staff.length){
+    setTimeout(function(){
+      if(db.staff.length) return;
+      toast("第一步：点右上角「人员」，把同事加进来", "去添加", function(){ openStaffSheet(); });
+    }, 600);
+  }
+})();
+</script>
+</body>
+</html>
