@@ -3,6 +3,8 @@
 给 5 人以内小团队用的排班工具：排早班 / 晚班 / 休息，记加班与换班，自动出月度统计。
 **单文件、零依赖**，双击 `index.html` 用 Chrome / Edge 打开即可使用，不需要安装、不需要服务器。
 
+**在线地址：<https://juipper.github.io/shift-schedule/>**（手机浏览器也能打开用）
+
 ![界面截图](docs/screenshot.png)
 
 ## 功能
